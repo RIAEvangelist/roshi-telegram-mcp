@@ -1260,4 +1260,3 @@ def wrap_handler_with_lan_share(
 
     LanShareWrappedHandler.__name__ = f"LanShare_{handler_cls.__name__}"
     return LanShareWrappedHandler
-
