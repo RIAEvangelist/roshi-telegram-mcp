@@ -168,14 +168,16 @@ class TelegramBrowserController:
             profile_directory=pdir,
             account_hint=account_hint or "",
         )
-        _ctx, page, _opened = client.open_context_and_page(
+        _ctx, page, opened = client.open_context_and_page(
             TELEGRAM_WEB_URL,
             match_prefixes=_WEB_MATCH_PREFIXES,
             activate=activate,
             service_name=SERVICE_NAME,
             status_text=status_text,
         )
-        return client, page, session
+        session_info = dict(session or {})
+        session_info["opened_new"] = bool(opened)
+        return client, page, session_info
 
     def connect_session(
         self,
@@ -222,50 +224,56 @@ class TelegramBrowserController:
         cur_url = page.url
         needs_login = False
         try:
-            needs_login = bool(
-                page.evaluate(
-                    """() => {
-                        const txt = (document.body.innerText || '').toLowerCase();
-                        return !!document.querySelector('canvas.qr-canvas, .auth-image, input[name="phone_number"]')
-                            || txt.includes('log in to telegram by qr code')
-                            || txt.includes('sign in to telegram');
-                    }"""
+            try:
+                needs_login = bool(
+                    page.evaluate(
+                        """() => {
+                            const txt = (document.body.innerText || '').toLowerCase();
+                            return !!document.querySelector('canvas.qr-canvas, .auth-image, input[name="phone_number"]')
+                                || txt.includes('log in to telegram by qr code')
+                                || txt.includes('sign in to telegram');
+                        }"""
+                    )
                 )
-            )
-        except Exception:
-            pass
+            except Exception:
+                pass
 
-        if needs_login:
-            notify_speech(
-                f"Roshi, Telegram Web needs you to scan the QR code or sign in inside {bid}.",
-                priority="high",
+            if needs_login:
+                notify_speech(
+                    f"Roshi, Telegram Web needs you to scan the QR code or sign in inside {bid}.",
+                    priority="high",
+                )
+                return {
+                    "status": "needs_user_login",
+                    "browser": bid,
+                    "profile_directory": pdir,
+                    "current_url": cur_url,
+                    "message": f"Please scan the Telegram QR code or complete sign-in inside {bid}, then retry.",
+                }
+
+            profile_label = str(session.get("profile_email") or session.get("profile_name") or pdir or "default")
+            account = self.vault.upsert_account(
+                account_id=f"twin_bridge:{(pdir or 'default').lower().replace(' ', '_')}",
+                connection_mode="twin_bridge",
+                account_type="user",
+                handle=profile_label,
+                display_name=f"Telegram Web ({profile_label})",
+                profile_directory=pdir,
+                browser_id=bid,
+                status="connected",
+                metadata={"last_url": cur_url},
             )
             return {
-                "status": "needs_user_login",
-                "browser": bid,
-                "profile_directory": pdir,
+                "status": "connected",
+                "connection_mode": "twin_bridge",
+                "account": account,
                 "current_url": cur_url,
-                "message": f"Please scan the Telegram QR code or complete sign-in inside {bid}, then retry.",
             }
-
-        profile_label = str(session.get("profile_email") or session.get("profile_name") or pdir or "default")
-        account = self.vault.upsert_account(
-            account_id=f"twin_bridge:{(pdir or 'default').lower().replace(' ', '_')}",
-            connection_mode="twin_bridge",
-            account_type="user",
-            handle=profile_label,
-            display_name=f"Telegram Web ({profile_label})",
-            profile_directory=pdir,
-            browser_id=bid,
-            status="connected",
-            metadata={"last_url": cur_url},
-        )
-        return {
-            "status": "connected",
-            "connection_mode": "twin_bridge",
-            "account": account,
-            "current_url": cur_url,
-        }
+        finally:
+            try:
+                page.clear_indicator()
+            except Exception:
+                pass
 
     def sync_browser(
         self,
@@ -288,107 +296,199 @@ class TelegramBrowserController:
         except Exception as exc:
             return {"status": "sync_unavailable", "error": str(exc)}
 
-        account_id = f"twin_bridge:{str(session.get('profile_directory') or 'default').lower().replace(' ', '_')}"
-        self.vault.upsert_account(
-            account_id=account_id,
-            connection_mode="twin_bridge",
-            account_type="user",
-            display_name="Telegram Web (Live Browser)",
-            profile_directory=str(session.get("profile_directory") or ""),
-            browser_id=str(session.get("browser") or "chrome"),
-            status="connected",
-        )
-
-        extracted = page.evaluate(
-            """(lim) => {
-                const chats = [];
-                const rows = document.querySelectorAll('.chatlist-chat, [data-peer-id], .ListItem.Chat');
-                for (const el of rows) {
-                    const peerId = el.getAttribute('data-peer-id') || '';
-                    const titleEl = el.querySelector('.peer-title, .user-title, .title h3');
-                    const msgEl = el.querySelector('.dialog-subtitle, .last-message');
-                    const unreadEl = el.querySelector('.unread, .Badge');
-                    const title = (titleEl ? titleEl.innerText : (el.innerText || '').split('\\n')[0] || '').trim();
-                    const snippet = (msgEl ? msgEl.innerText : '').trim();
-                    const unread = parseInt((unreadEl ? unreadEl.innerText : '0').replace(/\\D/g, ''), 10) || 0;
-                    if (!title) continue;
-                    const isForum = !!el.querySelector('.topic-icon, .forum-icon');
-                    const isSaved = /saved messages/i.test(title);
-                    chats.push({
-                        peerId,
-                        title,
-                        snippet,
-                        unread,
-                        chatType: isSaved ? 'saved' : (isForum ? 'forum' : (peerId.startsWith('-') ? 'supergroup' : 'private')),
-                        isForum
-                    });
-                    if (chats.length >= lim) break;
-                }
-                const activeTitleEl = document.querySelector('.chat-info .peer-title, .TopBar .title h3');
-                const activeTitle = activeTitleEl ? activeTitleEl.innerText.trim() : '';
-                const messages = [];
-                const bubbles = document.querySelectorAll('.message, .Message');
-                for (const b of bubbles) {
-                    const mid = b.getAttribute('data-mid') || b.getAttribute('data-message-id') || '';
-                    const txtEl = b.querySelector('.message-content, .text-content');
-                    const senderEl = b.querySelector('.peer-title, .sender-title');
-                    const body = (txtEl ? txtEl.innerText : '').trim();
-                    if (!body) continue;
-                    messages.push({
-                        mid,
-                        sender: (senderEl ? senderEl.innerText : '').trim(),
-                        body: body.slice(0, 2000)
-                    });
-                }
-                return { url: location.href, activeTitle, chats, messages: messages.slice(-lim) };
-            }""",
-            int(limit),
-        ) or {}
-
-        synced = {"chats": 0, "messages": 0}
-        for ch in extracted.get("chats") or []:
-            ctype = str(ch.get("chatType") or "private")
-            if not pol.is_chat_type_allowed(ctype):
-                continue
-            self.vault.upsert_chat(
-                chat_type=ctype,
+        opened_new = bool((session or {}).get("opened_new"))
+        try:
+            account_id = f"twin_bridge:{str(session.get('profile_directory') or 'default').lower().replace(' ', '_')}"
+            self.vault.upsert_account(
                 account_id=account_id,
-                external_chat_id=str(ch.get("peerId") or ""),
-                title=str(ch.get("title") or "Chat")[:160],
-                is_forum=bool(ch.get("isForum")),
-                unread_count=int(ch.get("unread") or 0),
-                last_snippet=str(ch.get("snippet") or "")[:240],
+                connection_mode="twin_bridge",
+                account_type="user",
+                display_name="Telegram Web (Live Browser)",
+                profile_directory=str(session.get("profile_directory") or ""),
+                browser_id=str(session.get("browser") or "chrome"),
+                status="connected",
             )
-            synced["chats"] += 1
 
-        active_title = str(extracted.get("activeTitle") or "").strip()
-        if active_title and (extracted.get("messages") or []):
-            active_chat = self.vault.upsert_chat(
-                chat_type="group",
-                account_id=account_id,
-                title=active_title,
-            )
-            for m in extracted.get("messages") or []:
-                self.vault.upsert_message(
-                    chat_id=active_chat["chat_id"],
+            extracted = page.evaluate(
+                """(lim) => {
+                    const chats = [];
+                    const rows = document.querySelectorAll('.chatlist-chat, [data-peer-id], .ListItem.Chat');
+                    for (const el of rows) {
+                        const peerId = el.getAttribute('data-peer-id') || '';
+                        const titleEl = el.querySelector('.peer-title, .user-title, .title h3');
+                        const msgEl = el.querySelector('.dialog-subtitle, .last-message');
+                        const unreadEl = el.querySelector('.unread, .Badge');
+                        const title = (titleEl ? titleEl.innerText : (el.innerText || '').split('\\n')[0] || '').trim();
+                        const snippet = (msgEl ? msgEl.innerText : '').trim();
+                        const unread = parseInt((unreadEl ? unreadEl.innerText : '0').replace(/\\D/g, ''), 10) || 0;
+                        if (!title) continue;
+                        const isForum = !!el.querySelector('.topic-icon, .forum-icon');
+                        const isSaved = /saved messages/i.test(title);
+                        chats.push({
+                            peerId,
+                            title,
+                            snippet,
+                            unread,
+                            chatType: isSaved ? 'saved' : (isForum ? 'forum' : (peerId.startsWith('-') ? 'supergroup' : 'private')),
+                            isForum
+                        });
+                        if (chats.length >= lim) break;
+                    }
+                    const activeTitleEl = document.querySelector('.chat-info .peer-title, .TopBar .title h3');
+                    const activeTitle = activeTitleEl ? activeTitleEl.innerText.trim() : '';
+                    const messages = [];
+                    const bubbles = document.querySelectorAll('.message, .Message');
+                    for (const b of bubbles) {
+                        const mid = b.getAttribute('data-mid') || b.getAttribute('data-message-id') || '';
+                        const txtEl = b.querySelector('.message-content, .text-content');
+                        const senderEl = b.querySelector('.peer-title, .sender-title');
+                        const body = (txtEl ? txtEl.innerText : '').trim();
+                        const attachments = [];
+                        const seenAtt = new Set();
+                        const addAtt = (kind, node, explicitUrl) => {
+                            if (!node) return;
+                            if (node.closest && node.closest('.avatar, .Avatar, .peer-avatar, .sender-avatar, .reactions, .Reactions')) return;
+                            const href = (node.getAttribute && node.getAttribute('href')) || '';
+                            const src = (node.getAttribute && node.getAttribute('src')) || node.currentSrc || '';
+                            const url = String(explicitUrl || href || src || '').trim();
+                            const alt = ((node.getAttribute && node.getAttribute('alt')) || '').trim();
+                            const title = ((node.getAttribute && node.getAttribute('title')) || '').trim();
+                            const ariaLabel = ((node.getAttribute && node.getAttribute('aria-label')) || '').trim();
+                            const nameEl = node.querySelector && node.querySelector('.document-name, .file-title, .audio-title');
+                            const labelText = ((nameEl && nameEl.innerText) || node.innerText || '').trim().slice(0, 140);
+                            const name = title || alt || ariaLabel || labelText || (url ? url.split('/').pop().split('?')[0] : '') || kind;
+                            if (!url && !alt && !title && !ariaLabel && !labelText) return;
+                            const key = `${kind}|${url}|${name}`;
+                            if (seenAtt.has(key)) return;
+                            seenAtt.add(key);
+                            attachments.push({
+                                kind,
+                                media_type: kind,
+                                name,
+                                title,
+                                alt,
+                                aria_label: ariaLabel,
+                                href,
+                                src,
+                                url
+                            });
+                        };
+                        b.querySelectorAll('.media-photo img, .photo img, .attachment img, img[src]').forEach((n) => addAtt('photo', n, n.getAttribute('src')));
+                        b.querySelectorAll('.media-video video, .round-video video, video').forEach((n) => {
+                            const s = n.querySelector && n.querySelector('source');
+                            addAtt('video', n, (n.getAttribute && n.getAttribute('src')) || (s && s.getAttribute('src')) || '');
+                        });
+                        b.querySelectorAll('audio, .voice-message, .audio-wrapper, .media-voice, [aria-label*="voice" i], [aria-label*="audio" i]').forEach((n) => {
+                            const s = n.querySelector && n.querySelector('source');
+                            addAtt('voice', n, (n.getAttribute && n.getAttribute('src')) || (s && s.getAttribute('src')) || '');
+                        });
+                        b.querySelectorAll('.document, .document-wrapper, .File, a[download], [data-doc-id]').forEach((n) => {
+                            const a = n.tagName === 'A' ? n : (n.querySelector && n.querySelector('a[href]'));
+                            addAtt('document', n, (a && a.getAttribute('href')) || '');
+                        });
+                        b.querySelectorAll('.media-sticker, .Sticker').forEach((n) => {
+                            const img = n.querySelector && n.querySelector('img[src]');
+                            addAtt('sticker', n, (img && img.getAttribute('src')) || '');
+                        });
+                        if (!body && attachments.length === 0) continue;
+                        messages.push({
+                            mid,
+                            sender: (senderEl ? senderEl.innerText : '').trim(),
+                            body: body.slice(0, 2000),
+                            attachments
+                        });
+                    }
+                    return { url: location.href, activeTitle, chats, messages: messages.slice(-lim) };
+                }""",
+                int(limit),
+            ) or {}
+
+            synced = {"chats": 0, "messages": 0, "media": 0}
+            for ch in extracted.get("chats") or []:
+                ctype = str(ch.get("chatType") or "private")
+                if not pol.is_chat_type_allowed(ctype):
+                    continue
+                self.vault.upsert_chat(
+                    chat_type=ctype,
                     account_id=account_id,
-                    external_message_id=str(m.get("mid") or ""),
-                    sender_name=str(m.get("sender") or active_title),
-                    body=str(m.get("body") or ""),
-                    source="live_browser",
+                    external_chat_id=str(ch.get("peerId") or ""),
+                    title=str(ch.get("title") or "Chat")[:160],
+                    is_forum=bool(ch.get("isForum")),
+                    unread_count=int(ch.get("unread") or 0),
+                    last_snippet=str(ch.get("snippet") or "")[:240],
                 )
-                synced["messages"] += 1
+                synced["chats"] += 1
 
-        self.vault.mark_account_synced(account_id)
-        self.vault.record_audit(
-            action="sync_telegram_browser",
-            account_id=account_id,
-            dry_run=False,
-            status="ok",
-            summary=f"Synced {synced['chats']} chats and {synced['messages']} active messages from web.telegram.org",
-            details=synced,
-        )
-        return {"status": "synced", "connection_mode": "twin_bridge", "account_id": account_id, "synced": synced}
+            active_title = str(extracted.get("activeTitle") or "").strip()
+            if active_title and (extracted.get("messages") or []):
+                active_chat = self.vault.upsert_chat(
+                    chat_type="group",
+                    account_id=account_id,
+                    title=active_title,
+                )
+                for m in extracted.get("messages") or []:
+                    body = str(m.get("body") or "").strip()
+                    attachments = [
+                        a
+                        for a in (m.get("attachments") or [])
+                        if isinstance(a, dict)
+                        and any(
+                            str(a.get(k) or "").strip()
+                            for k in ("url", "href", "src", "name", "title", "alt", "aria_label")
+                        )
+                    ]
+                    if not body and not attachments:
+                        continue
+                    msg_row = self.vault.upsert_message(
+                        chat_id=active_chat["chat_id"],
+                        account_id=account_id,
+                        external_message_id=str(m.get("mid") or ""),
+                        sender_name=str(m.get("sender") or active_title),
+                        body=body,
+                        attachments=attachments,
+                        source="live_browser",
+                    )
+                    for idx, att in enumerate(attachments):
+                        att_name = str(
+                            att.get("name")
+                            or att.get("title")
+                            or att.get("alt")
+                            or att.get("aria_label")
+                            or f"attachment_{idx}"
+                        ).strip()
+                        mtype = str(att.get("media_type") or att.get("kind") or "document").strip().lower()
+                        self.vault.upsert_media(
+                            chat_id=active_chat["chat_id"],
+                            message_id=msg_row["message_id"],
+                            account_id=account_id,
+                            media_type=mtype,
+                            file_id=str(att.get("url") or att.get("href") or att.get("src") or f"{msg_row['message_id']}_{idx}"),
+                            file_name=att_name,
+                            metadata=att,
+                        )
+                        synced["media"] += 1
+                    synced["messages"] += 1
+
+            self.vault.mark_account_synced(account_id)
+            self.vault.record_audit(
+                action="sync_telegram_browser",
+                account_id=account_id,
+                dry_run=False,
+                status="ok",
+                summary=f"Synced {synced['chats']} chats, {synced['messages']} active messages, and {synced['media']} media items from web.telegram.org",
+                details=synced,
+            )
+            return {"status": "synced", "connection_mode": "twin_bridge", "account_id": account_id, "synced": synced}
+        finally:
+            try:
+                page.clear_indicator()
+            except Exception:
+                pass
+            if opened_new and hasattr(page, "close"):
+                try:
+                    page.close()
+                except Exception:
+                    pass
 
     def send_browser_message(
         self,
@@ -431,39 +531,57 @@ class TelegramBrowserController:
                 "instruction": "Confirm exact target chat and message text, then re-call with dry_run=False, confirm=True.",
             }
 
-        _client, page, _session = self._open_bridge_page(
-            browser_id=browser_id,
-            profile_directory=profile_directory,
-            status_text="Sending message on Telegram Web…",
-            activate=bool(activate_tab),
-        )
-        if chat_title_or_url.startswith("http"):
-            page.goto(chat_title_or_url)
+        try:
+            _client, page, session = self._open_bridge_page(
+                browser_id=browser_id,
+                profile_directory=profile_directory,
+                status_text="Sending message on Telegram Web…",
+                activate=bool(activate_tab),
+            )
+        except TwinBridgeInstalledButUnavailableError as exc:
+            return {"status": "needs_bridge_attention", "error": str(exc)}
+        except Exception as exc:
+            return {"status": "browser_unavailable", "error": str(exc)}
 
-        composer_selectors = (
-            '.input-message-input[contenteditable="true"]',
-            '#editable-message-text',
-            'div[role="textbox"][contenteditable="true"]',
-        )
-        sent = False
-        for sel in composer_selectors:
-            loc = page.locator(sel).last
-            if loc.count() > 0:
-                loc.click()
-                loc.fill(body)
-                page.keyboard.press("Enter")
-                sent = True
-                break
-        if not sent:
-            return {
-                "status": "composer_not_found",
-                "message": "Opened web.telegram.org, but no active message composer was found. Select the target chat first.",
-            }
+        opened_new = bool((session or {}).get("opened_new"))
+        try:
+            if chat_title_or_url.startswith("http"):
+                page.goto(chat_title_or_url)
 
-        self.vault.record_audit(
-            action="send_telegram_browser_message",
-            dry_run=False,
-            status="sent",
-            summary=f"Sent Telegram Web message to {chat_title_or_url}",
-        )
-        return {"status": "sent", "mode": "twin_bridge", "target": chat_title_or_url}
+            composer_selectors = (
+                '.input-message-input[contenteditable="true"]',
+                '#editable-message-text',
+                'div[role="textbox"][contenteditable="true"]',
+            )
+            sent = False
+            for sel in composer_selectors:
+                loc = page.locator(sel).last
+                if loc.count() > 0:
+                    loc.click()
+                    loc.fill(body)
+                    page.keyboard.press("Enter")
+                    sent = True
+                    break
+            if not sent:
+                return {
+                    "status": "composer_not_found",
+                    "message": "Opened web.telegram.org, but no active message composer was found. Select the target chat first.",
+                }
+
+            self.vault.record_audit(
+                action="send_telegram_browser_message",
+                dry_run=False,
+                status="sent",
+                summary=f"Sent Telegram Web message to {chat_title_or_url}",
+            )
+            return {"status": "sent", "mode": "twin_bridge", "target": chat_title_or_url}
+        finally:
+            try:
+                page.clear_indicator()
+            except Exception:
+                pass
+            if opened_new and hasattr(page, "close"):
+                try:
+                    page.close()
+                except Exception:
+                    pass

@@ -380,6 +380,226 @@ def test_browser_controller_dry_run_preview(tmp_path: Path) -> None:
     assert prev["requires_confirmation"] is True
 
 
+def test_browser_sync_preserves_media_only_messages_and_clears_indicator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = tmp_path / "state"
+    vault = TelegramVault(db_path=tmp_path / "vault" / "tg.db", config_dir=cfg)
+    ctrl = TelegramBrowserController(vault=vault, config_dir=cfg)
+
+    class FakePage:
+        url = "https://web.telegram.org/k/#@media_group"
+
+        def __init__(self, *, fail_eval: bool = False) -> None:
+            self.cleared = 0
+            self.closed = 0
+            self.last_js = ""
+            self.fail_eval = fail_eval
+
+        def evaluate(self, js_code: str, *_args: object) -> dict[str, object]:
+            self.last_js = js_code
+            if self.fail_eval:
+                raise RuntimeError("simulated evaluation failure")
+            return {
+                "url": self.url,
+                "activeTitle": "Media Drops",
+                "chats": [{"peerId": "-10042", "title": "Media Drops", "snippet": "", "unread": 0, "chatType": "supergroup", "isForum": False}],
+                "messages": [
+                    {
+                        "mid": "101",
+                        "sender": "Alice",
+                        "body": "",
+                        "attachments": [
+                            {
+                                "kind": "photo",
+                                "media_type": "photo",
+                                "name": "diagram.png",
+                                "alt": "diagram.png",
+                                "src": "blob:https://web.telegram.org/photo-101",
+                                "url": "blob:https://web.telegram.org/photo-101",
+                            }
+                        ],
+                    },
+                    {
+                        "mid": "102",
+                        "sender": "Bob",
+                        "body": "",
+                        "attachments": [
+                            {
+                                "kind": "voice",
+                                "media_type": "voice",
+                                "name": "Voice message 0:09",
+                                "aria_label": "Voice message 0:09",
+                                "src": "blob:https://web.telegram.org/voice-102",
+                                "url": "blob:https://web.telegram.org/voice-102",
+                            }
+                        ],
+                    },
+                    {
+                        "mid": "103",
+                        "sender": "Carol",
+                        "body": "",
+                        "attachments": [
+                            {
+                                "kind": "document",
+                                "media_type": "document",
+                                "name": "report.pdf",
+                                "title": "report.pdf",
+                                "href": "blob:https://web.telegram.org/doc-103",
+                                "url": "blob:https://web.telegram.org/doc-103",
+                            }
+                        ],
+                    },
+                    {
+                        "mid": "104",
+                        "sender": "Empty",
+                        "body": "",
+                        "attachments": [],
+                    },
+                ],
+            }
+
+        def clear_indicator(self) -> None:
+            self.cleared += 1
+
+        def close(self) -> None:
+            self.closed += 1
+
+    page_ok = FakePage()
+    monkeypatch.setattr(
+        ctrl,
+        "_open_bridge_page",
+        lambda **_kw: (object(), page_ok, {"browser": "chrome", "profile_directory": "Default", "opened_new": True}),
+    )
+    res = ctrl.sync_browser(limit=20)
+    assert res["status"] == "synced"
+    assert res["synced"]["messages"] == 3
+    assert res["synced"]["media"] == 3
+    assert page_ok.cleared == 1
+    assert page_ok.closed == 1
+    assert "if (!body && attachments.length === 0) continue;" in page_ok.last_js
+
+    chats = vault.list_chats()
+    media_chat = next(c for c in chats if c["title"] == "Media Drops")
+    msgs = vault.get_messages(media_chat["chat_id"])
+    assert len(msgs) == 3
+    by_mid = {m["external_message_id"]: m for m in msgs}
+    assert by_mid["101"]["body"] == ""
+    assert by_mid["101"]["attachments"][0]["alt"] == "diagram.png"
+    assert by_mid["102"]["attachments"][0]["aria_label"] == "Voice message 0:09"
+    assert by_mid["103"]["attachments"][0]["title"] == "report.pdf"
+
+    media_rows = vault.list_media(chat_id=media_chat["chat_id"])
+    assert len(media_rows) == 3
+    assert {m["media_type"] for m in media_rows} == {"photo", "voice", "document"}
+    assert len(vault.search("report.pdf")) >= 1
+
+    # Even if evaluate raises, clear_indicator() and close() for opened tab must still execute.
+    page_err = FakePage(fail_eval=True)
+    monkeypatch.setattr(
+        ctrl,
+        "_open_bridge_page",
+        lambda **_kw: (object(), page_err, {"browser": "chrome", "profile_directory": "Default", "opened_new": False}),
+    )
+    with pytest.raises(RuntimeError, match="simulated evaluation failure"):
+        ctrl.sync_browser(limit=10)
+    assert page_err.cleared == 1
+    assert page_err.closed == 0
+
+
+def test_browser_send_clears_indicator_on_success_missing_and_exception(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = tmp_path / "state"
+    vault = TelegramVault(db_path=tmp_path / "vault" / "tg.db", config_dir=cfg)
+    ctrl = TelegramBrowserController(vault=vault, config_dir=cfg)
+
+    class FakeLocator:
+        def __init__(self, *, count_val: int = 1, fail_click: bool = False) -> None:
+            self._count = count_val
+            self._fail_click = fail_click
+            self.filled = ""
+
+        @property
+        def last(self) -> "FakeLocator":
+            return self
+
+        def count(self) -> int:
+            return self._count
+
+        def click(self) -> None:
+            if self._fail_click:
+                raise RuntimeError("click exploded")
+
+        def fill(self, value: str) -> None:
+            self.filled = value
+
+    class FakeKeyboard:
+        def __init__(self) -> None:
+            self.pressed: list[str] = []
+
+        def press(self, key: str) -> None:
+            self.pressed.append(key)
+
+    class FakeSendPage:
+        def __init__(self, *, count_val: int = 1, fail_click: bool = False) -> None:
+            self.cleared = 0
+            self.closed = 0
+            self.gotourls: list[str] = []
+            self.keyboard = FakeKeyboard()
+            self._loc = FakeLocator(count_val=count_val, fail_click=fail_click)
+
+        def goto(self, url: str) -> None:
+            self.gotourls.append(url)
+
+        def locator(self, _sel: str) -> FakeLocator:
+            return self._loc
+
+        def clear_indicator(self) -> None:
+            self.cleared += 1
+
+        def close(self) -> None:
+            self.closed += 1
+
+    # 1. Successful send on existing tab (opened_new=False -> clears indicator, does NOT close user's tab)
+    p_sent = FakeSendPage(count_val=1)
+    monkeypatch.setattr(
+        ctrl,
+        "_open_bridge_page",
+        lambda **_kw: (object(), p_sent, {"browser": "chrome", "profile_directory": "Default", "opened_new": False}),
+    )
+    res_sent = ctrl.send_browser_message(chat_title_or_url="Saved Messages", body="Hello!", dry_run=False, confirm=True)
+    assert res_sent["status"] == "sent"
+    assert p_sent.cleared == 1
+    assert p_sent.closed == 0
+    assert p_sent.keyboard.pressed == ["Enter"]
+
+    # 2. Missing composer on newly opened tab (opened_new=True -> clears indicator AND closes tab)
+    p_missing = FakeSendPage(count_val=0)
+    monkeypatch.setattr(
+        ctrl,
+        "_open_bridge_page",
+        lambda **_kw: (object(), p_missing, {"browser": "chrome", "profile_directory": "Default", "opened_new": True}),
+    )
+    res_missing = ctrl.send_browser_message(chat_title_or_url="https://web.telegram.org/k/#1", body="Hello!", dry_run=False, confirm=True)
+    assert res_missing["status"] == "composer_not_found"
+    assert p_missing.gotourls == ["https://web.telegram.org/k/#1"]
+    assert p_missing.cleared == 1
+    assert p_missing.closed == 1
+
+    # 3. Exception mid-send -> still clears indicator in finally
+    p_err = FakeSendPage(count_val=1, fail_click=True)
+    monkeypatch.setattr(
+        ctrl,
+        "_open_bridge_page",
+        lambda **_kw: (object(), p_err, {"browser": "chrome", "profile_directory": "Default", "opened_new": True}),
+    )
+    with pytest.raises(RuntimeError, match="click exploded"):
+        ctrl.send_browser_message(chat_title_or_url="Saved Messages", body="Boom", dry_run=False, confirm=True)
+    assert p_err.cleared == 1
+    assert p_err.closed == 1
+
+
 def test_hosting_intranet_lan_share_and_dashboard_http(tmp_path: Path) -> None:
     cfg = tmp_path / "state"
     st = get_hosting_status(cfg, port=8824)

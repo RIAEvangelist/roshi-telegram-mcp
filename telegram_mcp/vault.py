@@ -701,12 +701,13 @@ class TelegramVault:
     ) -> dict[str, Any]:
         now = _utc_now()
         ts = sent_at or now
+        att_seed = json.dumps(attachments or [], sort_keys=True) if attachments else ""
         mid = (
             message_id
             or (
                 f"tgmsg_{chat_id}_{external_message_id}"
                 if external_message_id
-                else f"tgmsg_{_sha256_text(f'{chat_id}|{topic_id}|{sender_name}|{ts}|{body}')[:18]}"
+                else f"tgmsg_{_sha256_text(f'{chat_id}|{topic_id}|{sender_name}|{ts}|{body}|{att_seed}')[:18]}"
             )
         ).strip()
         digest = _sha256_text(f"telegram|{chat_id}|{topic_id}|{sender_name}|{ts}|{body}")
