@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy &amp; Safety — Roshi's Telegram MCP</title>
+<link rel="icon" type="image/png" href="assets/logo.png" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Telegram MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a href="modes.html">Modes &amp; Importer</a>
+    <a href="tools.html">MCP Tools &amp; CLI</a>
+    <a class="active" href="security.html">Privacy &amp; Safety</a>
+    <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub Repo ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>Security, Privacy &amp; Chain-of-Custody</h1>
+  <div class="grid">
+    <div class="card">
+      <h3>OS-Native Encrypted Vault</h3>
+      <p>Runtime state and SQLite FTS5 databases live strictly outside source repositories under <code>%LOCALAPPDATA%\TWiN\Roshi-MCP\telegram\</code> (Windows), <code>~/Library/Application Support/TWiN/Roshi-MCP/telegram/</code> (macOS), or <code>~/.local/share/TWiN/Roshi-MCP/telegram/</code> (Linux).</p>
+    </div>
+    <div class="card">
+      <h3>DPAPI &amp; Authenticated Encryption</h3>
+      <p>Bot tokens, MTProto API hashes, and session strings are encrypted with Windows DPAPI (<code>CryptProtectData</code>) or <code>0600</code> PBKDF2-HMAC-SHA256 + HMAC-SHA256 stream encryption on POSIX.</p>
+    </div>
+    <div class="card">
+      <h3>CLI-Locked Privacy Policy</h3>
+      <p>Run <code>roshi-telegram-cli policy lock</code> to prevent AI agents from modifying ignore lists, redaction rules, or <code>read_only_mode</code>. Automatic redaction scrubs Telegram bot tokens and login OTP codes.</p>
+    </div>
+    <div class="card">
+      <h3>Smart App Control Safe &amp; LAN QR</h3>
+      <p>Zero runtime PE <code>.exe</code> patching on Windows. Studio runs on <code>https://roshi.telegram.local/</code> (port <code>8824</code>, <code>auto_start=False</code>) in strict <code>local_only</code> mode with opt-in Bearer + offline QR LAN pairing.</p>
+    </div>
+  </div>
+</main>
+<footer>
+  <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub</a> · MIT License · Runs 100% locally on hardware you control.
+</footer>
+</body>
+</html>

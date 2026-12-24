@@ -1,0 +1,13 @@
+{
+  "name": "roshi-telegram-mcp",
+  "version": "0.1.0",
+  "description": "100% local hybrid Telegram MCP (Telegram Web via TWiN's Bridge, Bot API / User Session, offline Desktop importer) with SHA-256 FTS5 vault.",
+  "author": {
+    "name": "RIAEvangelist (Roshi)",
+    "url": "https://github.com/RIAEvangelist"
+  },
+  "homepage": "https://riaevangelist.github.io/roshi-telegram-mcp/",
+  "repository": "https://github.com/RIAEvangelist/roshi-telegram-mcp",
+  "license": "MIT",
+  "mcpServers": "./mcp.json"
+}

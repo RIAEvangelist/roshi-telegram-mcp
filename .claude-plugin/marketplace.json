@@ -1,0 +1,15 @@
+{
+  "name": "roshi-telegram-mcp",
+  "owner": {
+    "name": "RIAEvangelist (Roshi)",
+    "url": "https://github.com/RIAEvangelist"
+  },
+  "plugins": [
+    {
+      "name": "roshi-telegram-mcp",
+      "source": ".",
+      "description": "100% local hybrid Telegram MCP for channels, groups, forum topics, DMs, media, and SHA-256 FTS5 vault.",
+      "version": "0.1.0"
+    }
+  ]
+}

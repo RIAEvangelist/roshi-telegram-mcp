@@ -1,0 +1,11 @@
+{
+  "name": "roshi-telegram-mcp",
+  "plugins": [
+    {
+      "name": "roshi-telegram-mcp",
+      "version": "0.1.0",
+      "description": "100% local hybrid Telegram MCP for channels, groups, forum topics, DMs, media, and SHA-256 FTS5 vault.",
+      "source": "."
+    }
+  ]
+}

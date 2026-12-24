@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Modes &amp; Importer — Roshi's Telegram MCP</title>
+<link rel="icon" type="image/png" href="assets/logo.png" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Telegram MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a class="active" href="modes.html">Modes &amp; Importer</a>
+    <a href="tools.html">MCP Tools &amp; CLI</a>
+    <a href="security.html">Privacy &amp; Safety</a>
+    <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub Repo ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>Hybrid Connection Modes &amp; Offline Importer</h1>
+  <div class="grid">
+    <div class="card">
+      <h3>1. Telegram Web via TWiN's Bridge</h3>
+      <p>Attaches directly to your signed-in <code>web.telegram.org</code> tab via TWiN's Bridge MV3 with zero remote-debugging prompts. Syncs chats, unread badges, forum markers, and open messages.</p>
+    </div>
+    <div class="card">
+      <h3>2. Telegram Bot API &amp; User Session</h3>
+      <p>Store BotFather tokens or optional MTProto user sessions DPAPI-encrypted locally. Supports <code>getUpdates</code> sync, media uploads, forum topic creation, reactions, pins, and edits.</p>
+    </div>
+    <div class="card">
+      <h3>3. Telegram Desktop JSON &amp; HTML Importer</h3>
+      <p>Ingest multi-chat or single-chat <code>result.json</code>, <code>messages*.html</code>, ZIP archives, or folders — flattening rich-text entities, mapping forum topics, and SHA-256 hashing attached media files.</p>
+    </div>
+  </div>
+  <h2>Chat Surfaces Supported</h2>
+  <table>
+    <thead><tr><th>Chat Type</th><th>Description</th><th>FTS5 Indexed Fields</th></tr></thead>
+    <tbody>
+      <tr><td><code>private</code> / <code>bot</code> / <code>saved</code></td><td>Direct messages, bot threads, and Saved Messages</td><td>Sender, message text, attachments, SHA-256</td></tr>
+      <tr><td><code>group</code> / <code>supergroup</code></td><td>Standard and supergroup chats</td><td>Title, sender, reply chains, reactions</td></tr>
+      <tr><td><code>forum</code></td><td>Supergroups with Forum Topics enabled</td><td>Topic titles, <code>message_thread_id</code>, replies</td></tr>
+      <tr><td><code>channel</code></td><td>Broadcast channels and forwarded posts</td><td>Channel title, post body, forward provenance, views</td></tr>
+    </tbody>
+  </table>
+</main>
+<footer>
+  <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub</a> · MIT License · Runs 100% locally on hardware you control.
+</footer>
+</body>
+</html>

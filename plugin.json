@@ -1,0 +1,30 @@
+{
+  "name": "roshi-telegram-mcp",
+  "displayName": "Roshi's Telegram MCP",
+  "version": "0.1.0",
+  "description": "100% local hybrid Telegram MCP (Telegram Web via TWiN's Bridge, Bot API / optional User Session, offline Telegram Desktop JSON/HTML importer) with channels, groups, forum topics, DMs, media archive, watch rules, SHA-256 FTS5 vault, and dry-run-safe Studio dashboard.",
+  "author": {
+    "name": "RIAEvangelist (Roshi)",
+    "url": "https://github.com/RIAEvangelist"
+  },
+  "homepage": "https://riaevangelist.github.io/roshi-telegram-mcp/",
+  "repository": "https://github.com/RIAEvangelist/roshi-telegram-mcp",
+  "logo": "assets/logo.png",
+  "daemon": {
+    "port": 8824,
+    "hostname": "roshi.telegram.local",
+    "health_path": "/api/v1/health",
+    "args": [
+      "-m",
+      "telegram_mcp.cli",
+      "hosting",
+      "start"
+    ]
+  },
+  "suggestedPrompts": [
+    "Connect web.telegram.org via TWiN's Bridge and check my Telegram MCP status",
+    "Import my Telegram Desktop result.json / HTML export into my local FTS5 vault and search for project notes",
+    "Stage a dry-run preview of a Telegram message to a channel or forum topic before sending",
+    "Open Roshi's Telegram Studio dashboard at https://roshi.telegram.local/ and browse chats, topics, and media"
+  ]
+}

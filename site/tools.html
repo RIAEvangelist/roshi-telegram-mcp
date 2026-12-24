@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MCP Tools &amp; CLI — Roshi's Telegram MCP</title>
+<link rel="icon" type="image/png" href="assets/logo.png" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Telegram MCP</a>
+  <div class="nav-links">
+    <a href="index.html">Overview</a>
+    <a href="modes.html">Modes &amp; Importer</a>
+    <a class="active" href="tools.html">MCP Tools &amp; CLI</a>
+    <a href="security.html">Privacy &amp; Safety</a>
+    <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub Repo ↗</a>
+  </div>
+</nav>
+<main class="wrap">
+  <h1>MCP Tools &amp; Standalone CLI</h1>
+  <table>
+    <thead><tr><th>Tool</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>telegram_doctor</code></td><td>Inspect health, vault counts, TWiN's Bridge status, hosting, and ecosystem state</td></tr>
+      <tr><td><code>connect_telegram_browser</code></td><td>Connect live <code>web.telegram.org</code> session via TWiN's Bridge MV3</td></tr>
+      <tr><td><code>store_telegram_bot_credentials_tool</code></td><td>Encrypt and store Bot API token locally (DPAPI / PBKDF2)</td></tr>
+      <tr><td><code>store_telegram_user_session_tool</code></td><td>Encrypt and store optional MTProto user session credentials locally</td></tr>
+      <tr><td><code>verify_telegram_account</code></td><td>Verify Bot API token (<code>getMe</code>) or MTProto session readiness</td></tr>
+      <tr><td><code>sync_telegram</code></td><td>Sync chats, forum topics, messages, and media into SQLite FTS5</td></tr>
+      <tr><td><code>list_chats</code> / <code>list_topics</code> / <code>get_chat_messages</code> / <code>list_media</code></td><td>Browse vaulted chats, forum topics, message histories, and media metadata</td></tr>
+      <tr><td><code>search_telegram_vault</code></td><td>Full-text FTS5 search with policy ignore &amp; PII redaction enforced</td></tr>
+      <tr><td><code>send_telegram_message</code></td><td>Dry-run-gated text &amp; media send (Bot API or Telegram Web, topic-aware)</td></tr>
+      <tr><td><code>manage_telegram_message</code> / <code>create_forum_topic</code></td><td>Dry-run-gated edit, delete, pin, react, and forum topic creation</td></tr>
+      <tr><td><code>manage_drafts</code> / <code>manage_watch_rules</code></td><td>Stage drafts and manage keyword/sender watch triggers</td></tr>
+      <tr><td><code>import_telegram_export_tool</code> / <code>export_telegram_archive</code></td><td>Import Desktop JSON/HTML/ZIP exports; export SHA-256 verified bundles</td></tr>
+      <tr><td><code>manage_privacy_policy</code> / <code>manage_hosting</code> / <code>open_dashboard</code></td><td>Privacy policy inspection, Local/LAN QR hosting, and Studio window launch</td></tr>
+    </tbody>
+  </table>
+  <h2>CLI Quick Reference</h2>
+  <pre>roshi-telegram-cli doctor
+roshi-telegram-cli import ~/Downloads/ChatExport/result.json
+roshi-telegram-cli chats --type forum
+roshi-telegram-cli search "release checklist"
+roshi-telegram-cli send -100123456 --body "Preview check"
+roshi-telegram-cli policy lock
+roshi-telegram-cli hosting enable-intranet
+roshi-telegram-cli hosting open-dashboard</pre>
+</main>
+<footer>
+  <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub</a> · MIT License · Runs 100% locally on hardware you control.
+</footer>
+</body>
+</html>
