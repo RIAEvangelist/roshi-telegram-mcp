@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,45 +8,62 @@
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<nav class="nav">
-  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Telegram MCP</a>
-  <div class="nav-links">
-    <a href="index.html">Overview</a>
-    <a class="active" href="modes.html">Modes &amp; Importer</a>
-    <a href="tools.html">MCP Tools &amp; CLI</a>
-    <a href="security.html">Privacy &amp; Safety</a>
-    <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub Repo ↗</a>
+<a class="skip-link" href="#main-content" data-i18n="skip_main">Skip to main content</a>
+<header class="nav" role="banner">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Roshi's Telegram MCP logo" /><span>Roshi's Telegram MCP</span></a>
+  <div class="nav-controls">
+    <label class="sr-only" for="site-lang-select" data-i18n="lang_label">Language</label>
+    <select id="site-lang-select" class="lang-select" aria-label="Language selector">
+      <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option>
+      <option value="de">DE</option><option value="ja">JA</option><option value="ko">KO</option>
+      <option value="zh">ZH</option><option value="ar">AR</option><option value="pt">PT</option><option value="hi">HI</option>
+    </select>
+    <button id="nav-toggle" type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation menu">☰</button>
   </div>
-</nav>
-<main class="wrap">
+  <nav class="nav-actions" aria-label="Primary navigation">
+    <div id="nav-links" class="nav-links">
+      <a href="index.html" data-i18n="nav_overview">Overview</a>
+      <a class="active" aria-current="page" href="modes.html" data-i18n="nav_modes">Modes &amp; Importer</a>
+      <a href="tools.html" data-i18n="nav_tools">MCP Tools &amp; CLI</a>
+      <a href="security.html" data-i18n="nav_security">Privacy &amp; Safety</a>
+      <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp" data-i18n="nav_github">GitHub Repo ↗</a>
+    </div>
+  </nav>
+</header>
+<div id="site-live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<main id="main-content" class="wrap" tabindex="-1">
   <h1>Hybrid Connection Modes &amp; Offline Importer</h1>
   <div class="grid">
     <div class="card">
-      <h3>1. Telegram Web via TWiN's Bridge</h3>
+      <h2>1. Telegram Web via TWiN's Bridge</h2>
       <p>Attaches directly to your signed-in <code>web.telegram.org</code> tab via TWiN's Bridge MV3 with zero remote-debugging prompts. Syncs chats, unread badges, forum markers, and open messages.</p>
     </div>
     <div class="card">
-      <h3>2. Telegram Bot API &amp; User Session</h3>
+      <h2>2. Telegram Bot API &amp; User Session</h2>
       <p>Store BotFather tokens or optional MTProto user sessions DPAPI-encrypted locally. Supports <code>getUpdates</code> sync, media uploads, forum topic creation, reactions, pins, and edits.</p>
     </div>
     <div class="card">
-      <h3>3. Telegram Desktop JSON &amp; HTML Importer</h3>
+      <h2>3. Telegram Desktop JSON &amp; HTML Importer</h2>
       <p>Ingest multi-chat or single-chat <code>result.json</code>, <code>messages*.html</code>, ZIP archives, or folders — flattening rich-text entities, mapping forum topics, and SHA-256 hashing attached media files.</p>
     </div>
   </div>
   <h2>Chat Surfaces Supported</h2>
-  <table>
-    <thead><tr><th>Chat Type</th><th>Description</th><th>FTS5 Indexed Fields</th></tr></thead>
-    <tbody>
-      <tr><td><code>private</code> / <code>bot</code> / <code>saved</code></td><td>Direct messages, bot threads, and Saved Messages</td><td>Sender, message text, attachments, SHA-256</td></tr>
-      <tr><td><code>group</code> / <code>supergroup</code></td><td>Standard and supergroup chats</td><td>Title, sender, reply chains, reactions</td></tr>
-      <tr><td><code>forum</code></td><td>Supergroups with Forum Topics enabled</td><td>Topic titles, <code>message_thread_id</code>, replies</td></tr>
-      <tr><td><code>channel</code></td><td>Broadcast channels and forwarded posts</td><td>Channel title, post body, forward provenance, views</td></tr>
-    </tbody>
-  </table>
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="modes-table-caption">
+    <table>
+      <caption id="modes-table-caption">Telegram chat surfaces and indexed FTS5 fields</caption>
+      <thead><tr><th scope="col">Chat Type</th><th scope="col">Description</th><th scope="col">FTS5 Indexed Fields</th></tr></thead>
+      <tbody>
+        <tr><td><code>private</code> / <code>bot</code> / <code>saved</code></td><td>Direct messages, bot threads, and Saved Messages</td><td>Sender, message text, attachments, SHA-256</td></tr>
+        <tr><td><code>group</code> / <code>supergroup</code></td><td>Standard and supergroup chats</td><td>Title, sender, reply chains, reactions</td></tr>
+        <tr><td><code>forum</code></td><td>Supergroups with Forum Topics enabled</td><td>Topic titles, <code>message_thread_id</code>, replies</td></tr>
+        <tr><td><code>channel</code></td><td>Broadcast channels and forwarded posts</td><td>Channel title, post body, forward provenance, views</td></tr>
+      </tbody>
+    </table>
+  </div>
 </main>
-<footer>
+<footer role="contentinfo">
   <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub</a> · MIT License · Runs 100% locally on hardware you control.
 </footer>
+<script src="i18n.js" defer></script>
 </body>
 </html>

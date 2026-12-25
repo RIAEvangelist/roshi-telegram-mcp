@@ -61,7 +61,7 @@ ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 def _render_dashboard_html() -> str:
     chat_types_json = json.dumps(CHAT_TYPE_META)
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -92,6 +92,22 @@ html, body {{
   background: var(--bg); color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
   font-size: 13.5px;
+}}
+.sr-only {{
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}}
+.skip-link {{
+  position: fixed; inset-inline-start: 12px; top: -120px; z-index: 9999;
+  background: var(--gold-bright); color: #08101c; font-weight: 700;
+  padding: 8px 14px; border-radius: 8px; text-decoration: none;
+}}
+.skip-link:focus {{ top: 8px; }}
+:focus-visible {{ outline: 2px solid var(--gold-bright); outline-offset: 2px; }}
+.brand h1 {{ margin: 0; font-size: 14px; font-weight: 700; color: var(--text); }}
+.lang-select {{
+  width: auto; min-width: 62px; padding: 5px 8px; font-size: 12px; font-weight: 600;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
 }}
 a {{ color: var(--cyan); text-decoration: none; }}
 button, input, textarea, select {{
@@ -274,35 +290,63 @@ body.theater .splitter {{ display: none !important; }}
   border: 1px solid var(--gold); color: var(--text); padding: 10px 14px;
   border-radius: 10px; z-index: 9900; display: none; max-width: 420px;
 }}
+@media (max-width: 960px) {{
+  html, body {{ height: auto; min-height: 100%; overflow-y: auto; overflow-x: hidden; }}
+  .topbar {{ height: auto; flex-wrap: wrap; padding: 8px 10px; }}
+  .search-wrap {{ order: 3; max-width: 100%; width: 100%; flex-basis: 100%; }}
+  .top-controls {{ flex-wrap: wrap; gap: 5px; }}
+  .studio {{ flex-direction: column; height: auto; width: 100%; overflow: visible; }}
+  .left-rail, .right-rail {{ width: 100% !important; max-width: 100%; min-width: 0; border-right: none; border-left: none; border-bottom: 1px solid var(--border-soft); }}
+  .splitter {{ display: none !important; }}
+  .main-pane {{ overflow: visible; }}
+  .tabs {{ padding: 6px 8px 0; }}
+  .content {{ overflow: visible; padding: 12px; }}
+}}
+@media (prefers-reduced-motion: reduce) {{
+  *, *::before, *::after {{
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }}
+}}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#mainPane">Skip to main content</a>
+<div id="studioLiveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <button class="fullscreen-exit primary" onclick="toggleFullscreen()">Exit Fullscreen (Esc)</button>
 
-<header class="topbar">
+<header class="topbar" role="banner">
   <div class="brand">
     <img src="/assets/logo.png" alt="Roshi Telegram" />
     <div>
-      <div>Roshi's Telegram Studio</div>
+      <h1>Roshi's Telegram Studio</h1>
       <div class="sub">Telegram Web (TWiN's Bridge) · Bot API · Forum Topics · Desktop Export · FTS5 Vault</div>
     </div>
   </div>
-  <div class="search-wrap">
+  <div class="search-wrap" role="search">
+    <label class="sr-only" for="globalSearch">Search Telegram vault</label>
     <input id="globalSearch" placeholder="FTS5 search across channels, groups, topics, DMs..." onkeydown="if(event.key==='Enter') runSearch()" />
-    <button class="cyan-btn" onclick="runSearch()">Search</button>
+    <button type="button" class="cyan-btn" onclick="runSearch()">Search</button>
   </div>
   <div class="top-controls">
+    <label class="sr-only" for="studioLangSelect">Language</label>
+    <select id="studioLangSelect" class="lang-select" aria-label="Language selector">
+      <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option>
+      <option value="de">DE</option><option value="ja">JA</option><option value="ko">KO</option>
+      <option value="zh">ZH</option><option value="ar">AR</option><option value="pt">PT</option><option value="hi">HI</option>
+    </select>
     <span id="hostingBadge" class="pill local">LOCAL ONLY</span>
-    <button id="installAppBtn" class="cyan-btn" style="display:none" onclick="openInstallModal()">Install App</button>
-    <button title="Toggle Left Rail" onclick="toggleRail('left')">◧</button>
-    <button title="Toggle Right Inspector" onclick="toggleRail('right')">◨</button>
-    <button title="Theater Mode (T)" onclick="toggleTheater()">Theater</button>
-    <button title="Fullscreen (F)" onclick="toggleFullscreen()">⛶</button>
+    <button id="installAppBtn" type="button" class="cyan-btn" style="display:none" onclick="openInstallModal()">Install App</button>
+    <button id="toggleLeftBtn" type="button" title="Toggle Left Rail" aria-label="Toggle Left Rail" aria-expanded="true" aria-controls="leftRail" onclick="toggleRail('left')">◧</button>
+    <button id="toggleRightBtn" type="button" title="Toggle Right Inspector" aria-label="Toggle Right Inspector" aria-expanded="true" aria-controls="rightRail" onclick="toggleRail('right')">◨</button>
+    <button type="button" title="Theater Mode (T)" onclick="toggleTheater()">Theater</button>
+    <button type="button" title="Fullscreen (F)" aria-label="Toggle Fullscreen" onclick="toggleFullscreen()">⛶</button>
   </div>
 </header>
 
 <div class="studio">
-  <aside id="leftRail" class="left-rail">
+  <aside id="leftRail" class="left-rail" aria-label="Chat surfaces and accounts">
     <div style="font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.6px">Chat Surfaces</div>
     <div id="chatTypeList"></div>
     <div class="card" style="padding:10px">
@@ -311,45 +355,45 @@ body.theater .splitter {{ display: none !important; }}
     </div>
     <div class="card" style="padding:10px">
       <div style="font-size:12px;font-weight:700;color:var(--cyan);margin-bottom:6px">Quick Sync &amp; Archive</div>
-      <button class="primary" style="width:100%;margin-bottom:6px" onclick="syncTelegramNow()">Sync Telegram Web</button>
-      <button style="width:100%" onclick="exportBundle()">Export SHA-256 Archive</button>
+      <button type="button" class="primary" style="width:100%;margin-bottom:6px" onclick="syncTelegramNow()">Sync Telegram Web</button>
+      <button type="button" style="width:100%" onclick="exportBundle()">Export SHA-256 Archive</button>
     </div>
   </aside>
 
-  <div id="leftSplitter" class="splitter" title="Drag to resize · Double-click to reset"></div>
+  <div id="leftSplitter" class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize left rail" tabindex="0" title="Drag to resize · Double-click to reset"></div>
 
-  <main class="main-pane">
-    <nav class="tabs">
-      <button class="tab active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
-      <button class="tab" data-tab="chats" onclick="switchTab('chats')">Chats &amp; Topics</button>
-      <button class="tab" data-tab="media" onclick="switchTab('media')">Media Vault</button>
-      <button class="tab" data-tab="drafts" onclick="switchTab('drafts')">Drafts &amp; Composer</button>
-      <button class="tab" data-tab="connect" onclick="switchTab('connect')">Connect &amp; Import</button>
-      <button class="tab" data-tab="privacy" onclick="switchTab('privacy')">Privacy &amp; Watch</button>
-      <button class="tab" data-tab="hosting" onclick="switchTab('hosting')">Hosting &amp; LAN QR</button>
+  <main id="mainPane" class="main-pane" tabindex="-1">
+    <nav id="studioTabs" class="tabs" role="tablist" aria-label="Telegram Studio sections">
+      <button id="tab-btn-overview" type="button" role="tab" aria-selected="true" aria-controls="tabContent" tabindex="0" class="tab active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
+      <button id="tab-btn-chats" type="button" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1" class="tab" data-tab="chats" onclick="switchTab('chats')">Chats &amp; Topics</button>
+      <button id="tab-btn-media" type="button" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1" class="tab" data-tab="media" onclick="switchTab('media')">Media Vault</button>
+      <button id="tab-btn-drafts" type="button" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1" class="tab" data-tab="drafts" onclick="switchTab('drafts')">Drafts &amp; Composer</button>
+      <button id="tab-btn-connect" type="button" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1" class="tab" data-tab="connect" onclick="switchTab('connect')">Connect &amp; Import</button>
+      <button id="tab-btn-privacy" type="button" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1" class="tab" data-tab="privacy" onclick="switchTab('privacy')">Privacy &amp; Watch</button>
+      <button id="tab-btn-hosting" type="button" role="tab" aria-selected="false" aria-controls="tabContent" tabindex="-1" class="tab" data-tab="hosting" onclick="switchTab('hosting')">Hosting &amp; LAN QR</button>
     </nav>
-    <section id="tabContent" class="content"></section>
+    <section id="tabContent" class="content" role="tabpanel" aria-labelledby="tab-btn-overview" tabindex="0"></section>
   </main>
 
-  <div id="rightSplitter" class="splitter" title="Drag to resize · Double-click to reset"></div>
+  <div id="rightSplitter" class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize right rail" tabindex="0" title="Drag to resize · Double-click to reset"></div>
 
-  <aside id="rightRail" class="right-rail">
+  <aside id="rightRail" class="right-rail" aria-label="Composer and ecosystem">
     <div class="card">
       <h3>Dry-Run Safe Composer</h3>
       <div class="form-row">
-        <label>Target Chat ID, @username, or Title</label>
+        <label for="compTarget">Target Chat ID, @username, or Title</label>
         <input id="compTarget" placeholder="e.g. @channel_name or -1001234567890" />
       </div>
       <div class="form-row">
-        <label>Optional Forum Topic ID</label>
+        <label for="compTopic">Optional Forum Topic ID</label>
         <input id="compTopic" placeholder="e.g. 42 (leave blank for main chat)" />
       </div>
       <div class="form-row">
-        <label>Message / Caption Text</label>
+        <label for="compBody">Message / Caption Text</label>
         <textarea id="compBody" placeholder="Draft your Telegram message..."></textarea>
       </div>
       <div style="display:flex;gap:6px">
-        <button class="primary" style="flex:1" onclick="stageDraftPreview()">Stage Dry-Run Preview</button>
+        <button type="button" class="primary" style="flex:1" onclick="stageDraftPreview()">Stage Dry-Run Preview</button>
       </div>
       <div style="font-size:11px;color:var(--muted);margin-top:6px">
         All sending, editing, deleting, pinning, and topic creations default strictly to <strong>dry-run preview</strong>.
@@ -368,31 +412,31 @@ body.theater .splitter {{ display: none !important; }}
   </aside>
 </div>
 
-<div id="mokugyoLoader" class="mokugyo-overlay">
+<div id="mokugyoLoader" class="mokugyo-overlay" role="status" aria-live="polite" aria-hidden="true">
   <div class="mokugyo-card">
     <div class="mokugyo-stage">
       <div class="mokugyo-ripple"></div>
-      <img class="mokugyo-body" src="/assets/mokugyo.png" alt="Mokugyo" />
-      <img class="mokugyo-mallet" src="/assets/mokugyo-mallet.png" alt="Mallet" />
+      <img class="mokugyo-body" src="/assets/mokugyo.png" alt="" aria-hidden="true" />
+      <img class="mokugyo-mallet" src="/assets/mokugyo-mallet.png" alt="" aria-hidden="true" />
     </div>
     <div id="mokugyoText" style="color:var(--gold-bright);font-weight:600">Working…</div>
   </div>
 </div>
 
-<div id="installModal" class="modal-bg">
+<div id="installModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="installModalTitle" hidden>
   <div class="modal">
-    <h3 style="margin-top:0;color:var(--gold-bright)">Install Roshi's Telegram Studio as a Local Desktop App</h3>
+    <h3 id="installModalTitle" style="margin-top:0;color:var(--gold-bright)">Install Roshi's Telegram Studio as a Local Desktop App</h3>
     <p style="color:var(--muted);line-height:1.5">
       Run Roshi's Telegram Studio in its own dedicated chromeless window directly on <strong>https://{CANONICAL_HOSTNAME}/</strong>.
     </p>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button onclick="dismissInstallModal()">Not now</button>
-      <button class="primary" onclick="triggerPwaInstall()">Install Local App</button>
+      <button type="button" onclick="dismissInstallModal()">Not now</button>
+      <button type="button" class="primary" onclick="triggerPwaInstall()">Install Local App</button>
     </div>
   </div>
 </div>
 
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
 const CHAT_TYPES = {chat_types_json};
@@ -406,10 +450,14 @@ let state = {{
 
 function showLoader(msg) {{
   document.getElementById('mokugyoText').textContent = msg || 'Working…';
-  document.getElementById('mokugyoLoader').classList.add('show');
+  const l = document.getElementById('mokugyoLoader');
+  l.classList.add('show');
+  l.setAttribute('aria-hidden', 'false');
 }}
 function hideLoader() {{
-  document.getElementById('mokugyoLoader').classList.remove('show');
+  const l = document.getElementById('mokugyoLoader');
+  l.classList.remove('show');
+  l.setAttribute('aria-hidden', 'true');
 }}
 function toast(msg) {{
   const el = document.getElementById('toast');
@@ -463,6 +511,13 @@ function initLayoutControls() {{
   bindSplitter('rightSplitter', 'right', 350);
 
   document.addEventListener('keydown', (e) => {{
+    if (e.key === 'Escape') {{
+      const modal = document.getElementById('installModal');
+      if (modal && modal.classList.contains('show')) {{
+        dismissInstallModal();
+        return;
+      }}
+    }}
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
     if (e.key === 't' || e.key === 'T') toggleTheater();
@@ -472,7 +527,10 @@ function initLayoutControls() {{
 function toggleRail(side) {{
   const el = document.getElementById(side === 'left' ? 'leftRail' : 'rightRail');
   el.classList.toggle('collapsed');
-  localStorage.setItem('roshi_tg_' + side + '_col', el.classList.contains('collapsed') ? '1' : '0');
+  const collapsed = el.classList.contains('collapsed');
+  localStorage.setItem('roshi_tg_' + side + '_col', collapsed ? '1' : '0');
+  const btn = document.getElementById(side === 'left' ? 'toggleLeftBtn' : 'toggleRightBtn');
+  if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
 }}
 function toggleTheater() {{ document.body.classList.toggle('theater'); }}
 function toggleFullscreen() {{
@@ -498,10 +556,14 @@ window.addEventListener('beforeinstallprompt', (e) => {{
 }});
 function openInstallModal() {{
   if (!isCanonicalOrigin()) return;
-  document.getElementById('installModal').classList.add('show');
+  const m = document.getElementById('installModal');
+  m.hidden = false;
+  m.classList.add('show');
 }}
 async function dismissInstallModal() {{
-  document.getElementById('installModal').classList.remove('show');
+  const m = document.getElementById('installModal');
+  m.classList.remove('show');
+  m.hidden = true;
   await api('/api/v1/app/dismiss-install', {{ method: 'POST', body: '{{}}' }}).catch(() => {{}});
 }}
 async function triggerPwaInstall() {{
@@ -510,7 +572,9 @@ async function triggerPwaInstall() {{
     await state.deferredInstallPrompt.userChoice;
   }}
   await api('/api/v1/app/install', {{ method: 'POST', body: '{{}}' }}).catch(() => {{}});
-  document.getElementById('installModal').classList.remove('show');
+  const m = document.getElementById('installModal');
+  m.classList.remove('show');
+  m.hidden = true;
   document.getElementById('installAppBtn').style.display = 'none';
   toast('Roshi Telegram Studio registered as local desktop app.');
 }}
@@ -537,10 +601,39 @@ function selectType(t) {{
   renderChatTypeRail();
   renderTab();
 }}
-function switchTab(t) {{
+function switchTab(t, moveFocus) {{
   state.activeTab = t;
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  document.querySelectorAll('#studioTabs [role="tab"]').forEach(b => {{
+    const on = b.dataset.tab === t;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.setAttribute('tabindex', on ? '0' : '-1');
+    if (on) {{
+      const panel = document.getElementById('tabContent');
+      if (panel && b.id) panel.setAttribute('aria-labelledby', b.id);
+      if (moveFocus) b.focus();
+    }}
+  }});
   renderTab();
+}}
+function initStudioTabsKeyboard() {{
+  const bar = document.getElementById('studioTabs');
+  if (!bar) return;
+  bar.addEventListener('keydown', (e) => {{
+    const tabs = Array.from(bar.querySelectorAll('[role="tab"]'));
+    const cur = tabs.indexOf(document.activeElement);
+    if (cur === -1) return;
+    const isRtl = document.documentElement.dir === 'rtl';
+    let next = -1;
+    if (e.key === 'ArrowRight') next = isRtl ? (cur - 1 + tabs.length) % tabs.length : (cur + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = isRtl ? (cur + 1) % tabs.length : (cur - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    if (next !== -1) {{
+      e.preventDefault();
+      switchTab(tabs[next].dataset.tab, true);
+    }}
+  }});
 }}
 
 async function refreshStatus() {{
@@ -641,31 +734,31 @@ async function renderTab() {{
       <div class="card">
         <h3>1. Live Telegram Web (web.telegram.org via TWiN's Bridge)</h3>
         <div class="browser-grid">
-          ${{browsers.map(b => `<div class="browser-card ${{state.selectedBrowser===b.id?'selected':''}}" onclick="pickBrowser('${{esc(b.id)}}','${{esc(b.name)}}')">
+          ${{browsers.map(b => `<button type="button" class="browser-card ${{state.selectedBrowser===b.id?'selected':''}}" aria-pressed="${{state.selectedBrowser===b.id?'true':'false'}}" onclick="pickBrowser('${{esc(b.id)}}','${{esc(b.name)}}')">
             <strong>${{esc(b.name)}}</strong>
             <span style="font-size:11px;color:var(--green)">${{state.selectedBrowser===b.id?'✓ Active':'Click to select'}}</span>
-          </div>`).join('')}}
+          </button>`).join('')}}
         </div>
-        <button class="cyan-btn" onclick="connectTelegramWeb()">Connect web.telegram.org via TWiN's Bridge</button>
+        <button type="button" class="cyan-btn" onclick="connectTelegramWeb()">Connect web.telegram.org via TWiN's Bridge</button>
       </div>
       <div class="card">
         <h3>2. Telegram Bot API Token (DPAPI-Encrypted Locally)</h3>
-        <div class="form-row"><label>Account ID</label><input id="botAcc" placeholder="e.g. bot_api:my_bot" /></div>
-        <div class="form-row"><label>Bot Token (from @BotFather)</label><input id="botTok" type="password" placeholder="123456:ABC..." /></div>
-        <button class="primary" onclick="saveBotToken()">Encrypt &amp; Save Bot Token</button>
+        <div class="form-row"><label for="botAcc">Account ID</label><input id="botAcc" placeholder="e.g. bot_api:my_bot" /></div>
+        <div class="form-row"><label for="botTok">Bot Token (from @BotFather)</label><input id="botTok" type="password" placeholder="123456:ABC..." /></div>
+        <button type="button" class="primary" onclick="saveBotToken()">Encrypt &amp; Save Bot Token</button>
       </div>
       <div class="card">
         <h3>3. Optional MTProto User Session (DPAPI-Encrypted)</h3>
-        <div class="form-row"><label>Account ID</label><input id="mtAcc" placeholder="e.g. mtproto_user:main" /></div>
-        <div class="form-row"><label>API ID</label><input id="mtId" placeholder="1234567" /></div>
-        <div class="form-row"><label>API Hash</label><input id="mtHash" type="password" placeholder="API Hash" /></div>
-        <div class="form-row"><label>Session String</label><input id="mtSess" type="password" placeholder="Telethon StringSession" /></div>
-        <button class="primary" onclick="saveMtproto()">Encrypt &amp; Save User Session</button>
+        <div class="form-row"><label for="mtAcc">Account ID</label><input id="mtAcc" placeholder="e.g. mtproto_user:main" /></div>
+        <div class="form-row"><label for="mtId">API ID</label><input id="mtId" placeholder="1234567" /></div>
+        <div class="form-row"><label for="mtHash">API Hash</label><input id="mtHash" type="password" placeholder="API Hash" /></div>
+        <div class="form-row"><label for="mtSess">Session String</label><input id="mtSess" type="password" placeholder="Telethon StringSession" /></div>
+        <button type="button" class="primary" onclick="saveMtproto()">Encrypt &amp; Save User Session</button>
       </div>
       <div class="card">
         <h3>4. Offline Telegram Desktop Export Importer (result.json / HTML / ZIP / Folder)</h3>
-        <div class="form-row"><label>Local Path to Telegram Desktop Export</label><input id="impPath" placeholder="e.g. ~/Downloads/ChatExport_2026-12-24/result.json" /></div>
-        <button class="primary" onclick="runImport()">Import Into Local FTS5 Vault</button>
+        <div class="form-row"><label for="impPath">Local Path to Telegram Desktop Export</label><input id="impPath" placeholder="e.g. ~/Downloads/ChatExport_2026-12-24/result.json" /></div>
+        <button type="button" class="primary" onclick="runImport()">Import Into Local FTS5 Vault</button>
       </div>`;
   }} else if (state.activeTab === 'privacy') {{
     const pol = await api('/api/v1/policy');
@@ -816,9 +909,53 @@ async function rotateLanToken() {{
   await refreshStatus(); renderTab();
 }}
 
+function initStudioLocale() {{
+  const SUPPORTED = ['en','es','fr','de','ja','ko','zh','ar','pt','hi'];
+  function normLoc(t) {{
+    if (!t) return '';
+    const r = String(t).trim().replace(/_/g, '-');
+    try {{
+      if (typeof Intl !== 'undefined' && typeof Intl.Locale === 'function') {{
+        const l = new Intl.Locale(r).language.toLowerCase();
+        if (SUPPORTED.indexOf(l) !== -1) return l;
+      }}
+    }} catch (_) {{}}
+    const b = r.split('-')[0].toLowerCase();
+    return SUPPORTED.indexOf(b) !== -1 ? b : '';
+  }}
+  function detectLoc() {{
+    try {{ const q = normLoc(new URLSearchParams(window.location.search || '').get('lang')); if (q) return q; }} catch (_) {{}}
+    try {{ const s = normLoc(localStorage.getItem('roshi_locale')); if (s) return s; }} catch (_) {{}}
+    const ls = [].concat(Array.isArray(navigator.languages) ? navigator.languages : [], navigator.language ? [navigator.language] : []);
+    for (let i = 0; i < ls.length; i++) {{ const h = normLoc(ls[i]); if (h) return h; }}
+    return 'en';
+  }}
+  function applyLoc(code, announce) {{
+    const loc = normLoc(code) || 'en';
+    document.documentElement.lang = loc;
+    document.documentElement.dir = loc === 'ar' ? 'rtl' : 'ltr';
+    const sel = document.getElementById('studioLangSelect');
+    if (sel) sel.value = loc;
+    if (announce) {{
+      const live = document.getElementById('studioLiveStatus');
+      if (live) live.textContent = 'Language: ' + loc;
+    }}
+  }}
+  applyLoc(detectLoc(), false);
+  const sel = document.getElementById('studioLangSelect');
+  if (sel) {{
+    sel.addEventListener('change', () => {{
+      applyLoc(sel.value, true);
+      try {{ localStorage.setItem('roshi_locale', sel.value); }} catch (_) {{}}
+    }});
+  }}
+}}
+
 if ('serviceWorker' in navigator && isCanonicalOrigin()) {{
   navigator.serviceWorker.register('/sw.js').catch(() => {{}});
 }}
+initStudioLocale();
+initStudioTabsKeyboard();
 initLayoutControls();
 refreshStatus().then(renderTab);
 </script>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,39 +8,53 @@
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<nav class="nav">
-  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Logo" />Roshi's Telegram MCP</a>
-  <div class="nav-links">
-    <a href="index.html">Overview</a>
-    <a href="modes.html">Modes &amp; Importer</a>
-    <a href="tools.html">MCP Tools &amp; CLI</a>
-    <a class="active" href="security.html">Privacy &amp; Safety</a>
-    <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub Repo ↗</a>
+<a class="skip-link" href="#main-content" data-i18n="skip_main">Skip to main content</a>
+<header class="nav" role="banner">
+  <a class="nav-brand" href="index.html"><img src="assets/logo.png" alt="Roshi's Telegram MCP logo" /><span>Roshi's Telegram MCP</span></a>
+  <div class="nav-controls">
+    <label class="sr-only" for="site-lang-select" data-i18n="lang_label">Language</label>
+    <select id="site-lang-select" class="lang-select" aria-label="Language selector">
+      <option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option>
+      <option value="de">DE</option><option value="ja">JA</option><option value="ko">KO</option>
+      <option value="zh">ZH</option><option value="ar">AR</option><option value="pt">PT</option><option value="hi">HI</option>
+    </select>
+    <button id="nav-toggle" type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation menu">☰</button>
   </div>
-</nav>
-<main class="wrap">
+  <nav class="nav-actions" aria-label="Primary navigation">
+    <div id="nav-links" class="nav-links">
+      <a href="index.html" data-i18n="nav_overview">Overview</a>
+      <a href="modes.html" data-i18n="nav_modes">Modes &amp; Importer</a>
+      <a href="tools.html" data-i18n="nav_tools">MCP Tools &amp; CLI</a>
+      <a class="active" aria-current="page" href="security.html" data-i18n="nav_security">Privacy &amp; Safety</a>
+      <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp" data-i18n="nav_github">GitHub Repo ↗</a>
+    </div>
+  </nav>
+</header>
+<div id="site-live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<main id="main-content" class="wrap" tabindex="-1">
   <h1>Security, Privacy &amp; Chain-of-Custody</h1>
   <div class="grid">
     <div class="card">
-      <h3>OS-Native Encrypted Vault</h3>
+      <h2>OS-Native Encrypted Vault</h2>
       <p>Runtime state and SQLite FTS5 databases live strictly outside source repositories under <code>%LOCALAPPDATA%\TWiN\Roshi-MCP\telegram\</code> (Windows), <code>~/Library/Application Support/TWiN/Roshi-MCP/telegram/</code> (macOS), or <code>~/.local/share/TWiN/Roshi-MCP/telegram/</code> (Linux).</p>
     </div>
     <div class="card">
-      <h3>DPAPI &amp; Authenticated Encryption</h3>
+      <h2>DPAPI &amp; Authenticated Encryption</h2>
       <p>Bot tokens, MTProto API hashes, and session strings are encrypted with Windows DPAPI (<code>CryptProtectData</code>) or <code>0600</code> PBKDF2-HMAC-SHA256 + HMAC-SHA256 stream encryption on POSIX.</p>
     </div>
     <div class="card">
-      <h3>CLI-Locked Privacy Policy</h3>
+      <h2>CLI-Locked Privacy Policy</h2>
       <p>Run <code>roshi-telegram-cli policy lock</code> to prevent AI agents from modifying ignore lists, redaction rules, or <code>read_only_mode</code>. Automatic redaction scrubs Telegram bot tokens and login OTP codes.</p>
     </div>
     <div class="card">
-      <h3>Smart App Control Safe &amp; LAN QR</h3>
+      <h2>Smart App Control Safe &amp; LAN QR</h2>
       <p>Zero runtime PE <code>.exe</code> patching on Windows. Studio runs on <code>https://roshi.telegram.local/</code> (port <code>8824</code>, <code>auto_start=False</code>) in strict <code>local_only</code> mode with opt-in Bearer + offline QR LAN pairing.</p>
     </div>
   </div>
 </main>
-<footer>
+<footer role="contentinfo">
   <a href="https://github.com/RIAEvangelist/roshi-telegram-mcp">GitHub</a> · MIT License · Runs 100% locally on hardware you control.
 </footer>
+<script src="i18n.js" defer></script>
 </body>
 </html>
